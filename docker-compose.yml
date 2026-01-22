@@ -1,0 +1,112 @@
+version: '3.8'
+
+services:
+  # Servicio de PostgreSQL
+  db:
+    image: postgres:14-alpine
+    container_name: guardian_db
+    environment:
+      POSTGRES_DB: guardian_db
+      POSTGRES_USER: guardian_user
+      POSTGRES_PASSWORD: guardian_pass
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - guardian_network
+    restart: unless-stopped
+
+  # Servicio de Redis
+  redis:
+    image: redis:7-alpine
+    container_name: guardian_redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - guardian_network
+    restart: unless-stopped
+
+  # Servicio de la Aplicación Web
+  web:
+    build: .
+    container_name: guardian_web
+    command: python manage.py runserver 0.0.0.0:5000
+    volumes:
+      - .:/app
+      - ./media:/app/media
+      - ./logs:/app/logs
+    ports:
+      - "5000:5000"
+    environment:
+      - FLASK_ENV=development
+      - DATABASE_URL=postgresql://guardian_user:guardian_pass@db:5432/guardian_db
+      - REDIS_URL=redis://redis:6379/0
+    depends_on:
+      - db
+      - redis
+    networks:
+      - guardian_network
+    restart: unless-stopped
+
+  # Servicio de Celery Worker
+  celery_worker:
+    build: .
+    container_name: guardian_celery_worker
+    command: celery -A src.celery_app worker --loglevel=info
+    volumes:
+      - .:/app
+    environment:
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - CELERY_RESULT_BACKEND=redis://redis:6379/0
+      - DATABASE_URL=postgresql://guardian_user:guardian_pass@db:5432/guardian_db
+    depends_on:
+      - db
+      - redis
+    networks:
+      - guardian_network
+    restart: unless-stopped
+
+  # Servicio de Celery Beat (Tareas programadas)
+  celery_beat:
+    build: .
+    container_name: guardian_celery_beat
+    command: celery -A src.celery_app beat --loglevel=info
+    volumes:
+      - .:/app
+    environment:
+      - CELERY_BROKER_URL=redis://redis:6379/0
+      - DATABASE_URL=postgresql://guardian_user:guardian_pass@db:5432/guardian_db
+    depends_on:
+      - db
+      - redis
+    networks:
+      - guardian_network
+    restart: unless-stopped
+
+  # Servicio de pgAdmin (opcional, para administración de DB)
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: guardian_pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@guardian.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - "5050:80"
+    depends_on:
+      - db
+    networks:
+      - guardian_network
+    restart: unless-stopped
+    profiles:
+      - tools
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  guardian_network:
+    driver: bridge
