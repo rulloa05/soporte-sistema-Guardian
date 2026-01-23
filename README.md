@@ -7,7 +7,7 @@ Sistema de gestión de tickets de soporte técnico diseñado para optimizar la a
 ## 👥 Equipo de Desarrollo
 
 - **Líder**: Rafael Ulloa - [@rulloa05]
-- **Desarrollador**: Carla Sbarra - [@usuario-github-carla]
+- **Desarrollador**: Carla Sbarra - [@CSbarraC]
 - **Desarrollador**: Marlon Dotel - [@Marlonfofi10]
 
 ## 🎯 Problema que Resuelve
